@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<title>Dukaan Hisab</title>
+<meta name="claude:search" content="Dukaan hisab app in Roman Urdu. Items, customers, sales aur udhar (credit) ka record rakhta hai, kitna udhar baqi hai aur kitne paise receive hue. Simple shop ledger or khata book.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1c2430;--mu:#6b7686;--pr:#0f766e;--bd:#e2e6ec;--rd:#c0392b;--gr:#1e8e4e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b222b;--tx:#e8edf3;--mu:#93a0b0;--pr:#2dd4bf;--bd:#2b3441;--rd:#ff7b6b;--gr:#4ade80}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b222b;--tx:#e8edf3;--mu:#93a0b0;--pr:#2dd4bf;--bd:#2b3441;--rd:#ff7b6b;--gr:#4ade80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif;max-width:640px;margin:auto;padding:12px 12px 90px}
+h1{font-size:20px;margin:6px 0 10px}
+.tabs{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
+.tabs button{flex:1;padding:10px 2px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font-size:14px}
+.tabs button.on{background:var(--pr);color:#fff;border-color:var(--pr)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border:0}
+input,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:15px;margin:4px 0}
+.btn{padding:10px 14px;border:0;border-radius:8px;background:var(--pr);color:#fff;font-size:15px}
+.btn.s{padding:6px 10px;font-size:13px}.btn.g{background:var(--gr)}.btn.r{background:var(--rd)}
+.mu{color:var(--mu);font-size:13px}.red{color:var(--rd);font-weight:600}.grn{color:var(--gr);font-weight:600}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.stats b{display:block;font-size:20px}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:30px;background:var(--pr);color:#fff;border:0;box-shadow:0 3px 10px #0004}
+.hide{display:none}
+</style>
+</head>
+<body>
+<h1>🏪 Dukaan Hisab</h1>
+<div class="tabs" id="tabs"></div>
+<div id="v"></div>
+<button class="fab" id="fab" title="Plus">+</button>
+<script>
+var add=false,D={items:[],cust:[],sales:[],pays:[]},tab='sale',cart=[],pop=null;
+try{var s=localStorage.getItem('dk1');if(s)D=JSON.parse(s)}catch(e){}
+function save(){try{localStorage.setItem('dk1',JSON.stringify(D))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function uid(){return Date.now()+Math.floor(Math.random()*999)}
+function rs(n){return 'Rs '+(Math.round(n*100)/100).toLocaleString('en-US')}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function bal(id){var b=0;D.sales.forEach(function(x){if(x.cid==id)b+=x.total-x.paid});D.pays.forEach(function(p){if(p.cid==id)b-=p.amt});return b}
+function recv(){var r=0;D.sales.forEach(function(x){r+=x.paid});D.pays.forEach(function(p){r+=p.amt});return r}
+function udhar(){var u=0;D.cust.forEach(function(c){var b=bal(c.id);if(b>0)u+=b});return u}
+var T=[['sale','🧾 Sale'],['items','📦 Item'],['cust','👤 Customer'],['hisab','📒 Udhar']];
+function render(){
+ $('tabs').innerHTML=T.map(function(t){return '<button class="'+(tab==t[0]?'on':'')+'" onclick="tab=\''+t[0]+'\';cart=[];add=false;render()">'+t[1]+'</button>'}).join('');
+ $('fab').className='fab'+(tab=='hisab'||tab=='sale'?' hide':'');
+ var h='';
+ if(tab=='sale')h=saleV();else if(tab=='items')h=itemsV();else if(tab=='cust')h=custV();else h=hisabV();
+ $('v').innerHTML=h;
+}
+function itemsV(){
+ var h=addForm()+'<div class="card"><b>Items ('+D.items.length+')</b>';
+ if(!D.items.length)h+='<p class="mu">Abhi koi item nahi. Neeche + dabayen.</p>';
+ D.items.forEach(function(i){h+='<div class="row"><div>'+esc(i.name)+'<div class="mu">'+rs(i.price)+' / '+esc(i.unit||'piece')+(i.sub?' (1 '+esc(i.unit||'piece')+' = '+i.per+' '+esc(i.sub)+', 1 '+esc(i.sub)+' = '+rs(i.price/i.per)+')':'')+'</div></div><button class="btn s r" onclick="del(\'items\','+i.id+')">Delete</button></div>'});
+ return h+'</div>';
+}
+function custV(){
+ var h=addForm()+'<div class="card"><b>Customers ('+D.cust.length+')</b>';
+ if(!D.cust.length)h+='<p class="mu">Abhi koi customer nahi. Neeche + dabayen.</p>';
+ D.cust.forEach(function(c){var b=bal(c.id);h+='<div class="row"><div>'+esc(c.name)+'<div class="mu">'+esc(c.phone||'')+'</div></div><div>'+(b>0?'<span class="red">'+rs(b)+' udhar</span>':'<span class="grn">Clear</span>')+'</div><button class="btn s r" onclick="del(\'cust\','+c.id+')">X</button></div>'});
+ return h+'</div>';
+}
+function del(k,id){if(k=='cust'&&bal(id)>0){alert('Is ka udhar baqi hai');return}
+ D[k]=D[k].filter(function(x){return x.id!=id});save();render()}
+function total(){return cart.reduce(function(a,l){return a+l.price*l.qty},0)}
+function saleV(){
+ var h='<div class="card"><b>Naya Sale</b><select id="sc"><option value="">Walk-in (nakad)</option>'+D.cust.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>'}).join('')+'</select>';
+ h+='<select id="si"><option value="">Item chunain</option>'+D.items.map(function(i){var u=i.unit||'piece';return '<option value="'+i.id+'|m">'+esc(i.name)+' - '+rs(i.price)+' / '+esc(u)+'</option>'+(i.sub?'<option value="'+i.id+'|s">'+esc(i.name)+' - '+rs(i.price/i.per)+' / '+esc(i.sub)+'</option>':'')}).join('')+'</select><input id="sq" type="number" step="any" min="0" value="1" placeholder="Miqdar"><button class="btn" onclick="addLine()">Add karein</button></div>';
+ if(cart.length){h+='<div class="card">';cart.forEach(function(l,n){h+='<div class="row"><div>'+esc(l.name)+' × '+l.qty+'</div><div>'+rs(l.price*l.qty)+' <button class="btn s r" onclick="cart.splice('+n+',1);render()">X</button></div></div>'});
+ h+='<div class="row"><b>Total</b><b>'+rs(total())+'</b></div><input id="sp" type="number" min="0" placeholder="Kitne paise mile?" value="'+total()+'"><button class="btn g" onclick="done()">Sale mukammal</button></div>'}
+ return h;
+}
+function addLine(){var v=$('si').value.split('|'),id=v[0],sub=v[1]=='s',q=+$('sq').value,c=$('sc').value;var it=D.items.find(function(x){return x.id==id});if(!it||!(q>0))return;
+ cart.push({name:it.name+' ('+(sub?it.sub:(it.unit||'piece'))+')',price:sub?it.price/it.per:it.price,qty:q});render();if(c)$('sc').value=c}
+function done(){var c=$('sc').value,p=+$('sp').value||0,t=total();
+ if(p>t)p=t;if(!c&&p<t){alert('Walk-in ka poora payment lena hoga, ya customer chunain');return}
+ D.sales.push({id:uid(),cid:c,date:new Date().toLocaleDateString(),lines:cart,total:t,paid:p});save();cart=[];render();alert('Sale save ho gayi')}
+function hisabV(){
+ var h='<div class="stats"><div class="mu">Kul udhar baqi<b class="red">'+rs(udhar())+'</b></div><div class="mu">Kul paise received<b class="grn">'+rs(recv())+'</b></div></div>';
+ h+='<div class="card"><b>Customer ka udhar</b>';
+ var any=0;D.cust.forEach(function(c){var b=bal(c.id);if(b>0){any=1;h+='<div class="row"><div>'+esc(c.name)+'<div class="red">'+rs(b)+'</div></div><div><input id="p'+c.id+'" type="number" placeholder="Rs" style="width:90px"><button class="btn s g" onclick="pay('+c.id+')">Wasool</button></div></div>'}});
+ if(!any)h+='<p class="mu">Koi udhar baqi nahi.</p>';
+ h+='</div><div class="card"><b>Aakhri sales</b>';
+ D.sales.slice(-8).reverse().forEach(function(x){var c=D.cust.find(function(k){return k.id==x.cid});h+='<div class="row"><div>'+esc(c?c.name:'Walk-in')+'<div class="mu">'+x.date+'</div></div><div>'+rs(x.total)+'<div class="mu">mile '+rs(x.paid)+'</div></div></div>'});
+ return h+'</div>';
+}
+function pay(id){var a=+$('p'+id).value;if(a>0){D.pays.push({id:uid(),cid:id,amt:a,date:new Date().toLocaleDateString()});save();render()}}
+$('fab').onclick=function(){add=!add;render()};
+function addForm(){
+ if(!add)return '';
+ if(tab=='items')return '<div class="card"><b>Naya Item</b><input id="an" placeholder="Item ka naam"><input id="ap" type="number" placeholder="Qeemat (Rs) - ek unit ki"><input id="au" placeholder="Unit (jaise kg, dozen, carton)"><input id="as" placeholder="Sub unit (jaise gram, piece) - zaroori nahi"><input id="ak" type="number" placeholder="1 unit mein kitne sub unit? (jaise 1000)"><button class="btn" onclick="saveAdd()">Save</button></div>';
+ return '<div class="card"><b>Naya Customer</b><input id="an" placeholder="Customer ka naam"><input id="ap" placeholder="Phone (zaroori nahi)"><button class="btn" onclick="saveAdd()">Save</button></div>';
+}
+function saveAdd(){var n=$('an').value.trim(),p=$('ap').value.trim();if(!n)return;
+ if(tab=='items'){if(!(+p>0))return;var u=$('au').value.trim()||'piece',sb=$('as').value.trim(),k=+$('ak').value;if(sb&&!(k>0)){alert('Sub unit ke liye number daalein');return}D.items.push({id:uid(),name:n,price:+p,unit:u,sub:sb,per:sb?k:0})}else D.cust.push({id:uid(),name:n,phone:p});
+ add=false;save();render()}
+</script>
+
+</body>
+</html>
